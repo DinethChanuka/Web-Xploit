@@ -64,6 +64,11 @@ class AttackConfig:
         "12345", "P@ssw0rd", "admin123", "root123",
     ])
 
+    # Safety, scope & networking controls
+    allowed_scope:  list[str]      = field(default_factory=list)
+    safe_mode:      bool           = True
+    verify_tls:     bool           = True
+
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DEFAULT_USERS_PATH     = os.path.join(PROJECT_ROOT, "wordlists", "usernames.txt")
@@ -518,6 +523,9 @@ _DISPATCH.update({
     AttackType.VNC_SCAN:        lambda: _cfg_service_simple(AttackType.VNC_SCAN),
     AttackType.LDAP_ENUM:       lambda: _cfg_service_simple(AttackType.LDAP_ENUM),
     AttackType.TELNET_BRUTE:    lambda: _cfg_service_simple(AttackType.TELNET_BRUTE),
+    AttackType.SUBDOMAIN_ENUM:  lambda: _cfg_simple(AttackType.SUBDOMAIN_ENUM),
+    AttackType.COOKIE_JWT:      lambda: _cfg_web_generic(AttackType.COOKIE_JWT),
+    AttackType.SOURCE_FILE_INTEL: lambda: _cfg_web_generic(AttackType.SOURCE_FILE_INTEL),
 })
 
 def run_attack_config(attack_type: AttackType) -> AttackConfig:

@@ -1,6 +1,9 @@
 """
-IP Rotation — cycle through spoofed X-Forwarded-For IPs on every request.
-Used by all HTTP attack modules to make traffic appear from different sources.
+HTTP Header Rotation — cycles through X-Forwarded-For / User-Agent headers.
+
+NOTE: Modifying X-Forwarded-For / X-Real-IP headers only affects application-level
+proxy headers; it does NOT change the actual TCP/IP source address of packets
+(true source-IP rotation requires an external proxy, Tor, or VPN pool).
 """
 import random
 import itertools
@@ -70,5 +73,5 @@ def rotation_headers() -> dict:
         "Accept-Encoding":     "gzip, deflate",
         "Cache-Control":       "no-cache",
         "Pragma":              "no-cache",
-        "Connection":          "keep-alive",
+        "Connection":          "close",
     }

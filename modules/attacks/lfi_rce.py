@@ -189,3 +189,26 @@ def run_web_lfi_rce(target, config):
         console.print(f"  [muted]Report saved:[/muted] [text]{rp}[/text]")
     except Exception:
         pass
+
+    if lfi_found or rce_found:
+        from modules.finding import FindingResult, VerificationStatus, Severity
+        f = FindingResult(
+            vuln_name="LFI → RCE" if rce_found else "Local File Inclusion (LFI)",
+            endpoint=f"http{'s' if tls else ''}://{h}:{p_port}{path}",
+            parameter=lfi_found[0][0] if lfi_found else "",
+            technique="lfi_rce" if rce_found else "lfi",
+            severity=Severity.CRITICAL if rce_found else Severity.HIGH,
+            verification_status=VerificationStatus.VERIFIED,
+        )
+        f.set_confidence(0.95 if rce_found else 0.85)
+        try:
+            from modules.attacks.post_exploit import save_access_point
+            save_access_point(
+                target,
+                method="lfi_rce" if rce_found else "lfi",
+                evidence={"parameter": f.parameter, "lfi_paths": [p for _, p in lfi_found[:5]]},
+            )
+        except Exception:
+            pass
+        return f
+    return None

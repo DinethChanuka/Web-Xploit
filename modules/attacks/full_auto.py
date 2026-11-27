@@ -66,6 +66,8 @@ _ATTACK_BRIEF: dict[AttackType, str] = {
     AttackType.VNC_SCAN:       "Checks VNC RFB banner for version and whether authentication is required.",
     AttackType.LDAP_ENUM:      "Anonymous LDAP bind + base search to enumerate users and groups.",
     AttackType.TELNET_BRUTE:   "Tries 19 common credentials over raw Telnet socket.",
+    AttackType.COOKIE_JWT:     "Parses all cookies + decodes/attacks JWTs (alg:none, RS256->HS256, brute 500+ secrets, kid inject, admin forge).",
+    AttackType.SOURCE_FILE_INTEL: "Parses every downloaded file for direct-reference links (href/src/include/CDN URLs) → downloads them → smart dir brute-force from discovered path segments.",
 }
 
 
@@ -85,6 +87,31 @@ _SKIP = {
     # Interactive-only
     AttackType.SSH_KEY_BACKDOOR,   # needs valid creds, prompts
 }
+
+
+# Attacks excluded in safe_mode (destructive / persistence / shell drop)
+_SAFE_MODE_SKIP = {
+    AttackType.MYSQL_BACKDOOR,
+    AttackType.MYSQL_UDF,
+    AttackType.FTP_WEBSHELL,
+    AttackType.WEB_SHELL_UPLOAD,
+    AttackType.REDIS_RCE,
+}
+
+
+def is_in_scope(host: str, config: AttackConfig) -> bool:
+    """Validate *host* against config.allowed_scope if configured."""
+    scope = getattr(config, "allowed_scope", None) or []
+    if not scope:
+        return True
+    h = host.strip().lower()
+    for allowed in scope:
+        a = allowed.strip().lower()
+        if not a:
+            continue
+        if h == a or (a.startswith("*.") and h.endswith(a[1:])):
+            return True
+    return False
 
 
 def _auto_log(target: TargetInfo) -> str:
@@ -124,7 +151,8 @@ def _auto_config(atk, target, base, creds, log):
                AttackType.WEB_API_SCAN, AttackType.WEB_SECRETS_SCAN,
                AttackType.WEB_GRAPHQL, AttackType.WEB_SQLI_EXTRACT,
                AttackType.WEB_LFI_RCE, AttackType.HTTP_SCANNER,
-               AttackType.SSL_SCAN):
+               AttackType.SSL_SCAN, AttackType.COOKIE_JWT,
+               AttackType.SOURCE_FILE_INTEL):
         return AttackConfig(**common, http_use_tls=tls, http_path="/")
 
     # SMTP
@@ -145,10 +173,19 @@ def _auto_config(atk, target, base, creds, log):
 def run(target: TargetInfo, config: AttackConfig) -> None:
     from main import DISPATCH
 
+    if not is_in_scope(target.host, config):
+        console.print(
+            f"\n[bold error]✗ Target '{escape(target.host)}' is outside configured allowed_scope — aborting Full Auto.[/bold error]\n"
+        )
+        return
+
     log = config.log_file or _auto_log(target)
     ensure_dir(host_dir(target.host))
 
-    ordered = [a for a in reversed(get_attacks(target.service)) if a not in _SKIP]
+    skip = set(_SKIP)
+    if getattr(config, "safe_mode", True):
+        skip |= _SAFE_MODE_SKIP
+    ordered = [a for a in reversed(get_attacks(target.service)) if a not in skip]
 
     console.print(
         f"\n[bold primary]━━━ FULL AUTO — {target.service.upper()} "
@@ -185,10 +222,11 @@ def run(target: TargetInfo, config: AttackConfig) -> None:
             # Run attack with a 90s watchdog timeout so a hung network socket never stalls Full Auto
             import threading
             err_box = []
+            res_box = []
 
             def _runner():
                 try:
-                    DISPATCH[atk](target, cfg)
+                    res_box.append(DISPATCH[atk](target, cfg))
                 except BaseException as e:
                     err_box.append(e)
 
@@ -203,6 +241,20 @@ def run(target: TargetInfo, config: AttackConfig) -> None:
                     console.print("[warning]  Ctrl+C — skipping to next attack[/warning]")
                 else:
                     console.print(f"[warning]  Error: {escape(str(exc))}[/warning]")
+            elif res_box and res_box[0] is not None:
+                # If→Else Attack Chaining on verified/detected findings
+                try:
+                    from modules.finding import FindingResult, VerificationStatus
+                    from modules.attacks.attack_chain import run_attack_chain
+                    raw_res = res_box[0]
+                    findings = raw_res if isinstance(raw_res, list) else [raw_res]
+                    for f in findings:
+                        if isinstance(f, FindingResult) and f.verification_status in (
+                            VerificationStatus.VERIFIED, VerificationStatus.DETECTED
+                        ):
+                            run_attack_chain(target, cfg, f)
+                except Exception as chain_exc:
+                    console.print(f"[warning]  Chain error: {escape(str(chain_exc))}[/warning]")
         except KeyboardInterrupt:
             console.print("[warning]  Ctrl+C — skipping to next attack[/warning]")
         except (RuntimeError, ValueError) as exc:
@@ -221,3 +273,30 @@ def run(target: TargetInfo, config: AttackConfig) -> None:
     console.print(
         f"\n[muted]All output:[/muted] [text]{host_dir(target.host)}[/text]"
     )
+
+    # ---- Attack Chain: check for access points, offer post-access menu ----
+    try:
+        from modules.attacks.post_exploit import load_access_points
+        saved_aps = load_access_points(target.host)
+        if saved_aps:
+            console.print(
+                f"\n[bold primary]★ {len(saved_aps)} access point(s) saved for {target.host}![/bold primary]\n"
+                f"  Methods: {', '.join(a.get('method','?') for a in saved_aps)}\n"
+            )
+            try:
+                from Design.menus import render_menu
+                choice = render_menu(
+                    "POST-ACCESS OPTIONS",
+                    [
+                        "Open Post-Access Control Panel (automated + manual)",
+                        "Skip — continue to main menu",
+                    ],
+                    allow_back=False,
+                )
+                if choice == 0:
+                    from modules.post_access_menu import run_post_access_menu
+                    run_post_access_menu(target, config, saved_aps)
+            except (KeyboardInterrupt, Exception):
+                pass
+    except Exception:
+        pass

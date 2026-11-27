@@ -74,6 +74,15 @@ class AttackType(enum.Enum):
     LDAP_ENUM       = "ldap_enum"
     TELNET_BRUTE    = "telnet_brute"
 
+    # ---- Subdomain enumeration ----
+    SUBDOMAIN_ENUM  = "subdomain_enum"
+
+    # ---- Advanced Cookie + JWT ----
+    COOKIE_JWT      = "cookie_jwt"
+
+    # ---- Source-Code File Intelligence ----
+    SOURCE_FILE_INTEL = "source_file_intel"
+
 
 def _attack_sort_key(atk: AttackType) -> int:
     """Ensure top order: 1) FULL_AUTO, 2) VULN_SCAN, 3) DIR_MAP, followed by others."""

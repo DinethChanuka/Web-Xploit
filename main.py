@@ -42,6 +42,9 @@ from modules.attacks.web_recon import (
 )
 from modules.attacks.sqli_extract import run_web_sqli_extract
 from modules.attacks.lfi_rce import run_web_lfi_rce
+from modules.attacks import subdomain_enum as _subdomain_enum_mod
+from modules.attacks import cookie_jwt_analyzer as _cookie_jwt_mod
+from modules.attacks import source_file_intelligence as _source_file_intel_mod
 from modules.attacks.ssh_exploits import run_ssh_key_backdoor, run_ssh_user_enum
 from modules.attacks.smtp_exploits import run_smtp_spoof_chain, run_smtp_header_injection
 from modules.attacks.advanced_services import (
@@ -128,6 +131,14 @@ DISPATCH = {
     AttackType.DOCKER_ESCAPE:   run_docker_escape,
     AttackType.KUBE_SECRETS:    run_kube_secrets,
     AttackType.ELASTIC_DUMP:    run_elastic_dump,
+
+    # ── Subdomain Enumeration ─────────────────────────────────────────────────
+    AttackType.SUBDOMAIN_ENUM:  _subdomain_enum_mod.run,
+
+    # ── Advanced Cookie + JWT ─────────────────────────────────────────────────
+    AttackType.COOKIE_JWT:      _cookie_jwt_mod.run,
+    AttackType.SOURCE_FILE_INTEL: _source_file_intel_mod.run,
+
     AttackType.MEMCACHED_DUMP:  run_memcached_dump,
     AttackType.VNC_SCAN:        run_vnc_scan,
     AttackType.LDAP_ENUM:       run_ldap_enum,
