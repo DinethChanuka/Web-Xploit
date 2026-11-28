@@ -16,6 +16,8 @@ from modules.attack_menu import AttackType
 # Shared web-attack bundle — reused by both HTTP and HTTPS entries
 # ============================================================================
 WEB_COMMON: list[AttackType] = [
+    AttackType.COOKIE_JWT,          # ← new: advanced cookie + JWT
+    AttackType.SOURCE_FILE_INTEL,   # ← new: source-code file intelligence
     AttackType.WEB_AUTH_BYPASS,
     AttackType.WEB_SSTI,
     AttackType.WEB_SSRF,
@@ -44,6 +46,12 @@ WEB_COMMON: list[AttackType] = [
 # menus. When FULL_AUTO runs, it iterates non-brute attacks bottom→top.
 # ============================================================================
 SERVICE_ATTACKS: dict[str, list[AttackType]] = {
+
+    # ---------------------------------------------------------------- Domain
+    "domain": [
+        AttackType.SUBDOMAIN_ENUM,
+        AttackType.VULN_SCAN,
+    ],
 
     # ------------------------------------------------------------------ MySQL
     "mysql": [
@@ -290,6 +298,15 @@ ATTACK_LABELS: dict[AttackType, str] = {
     AttackType.VNC_SCAN:       "VNC Scan (banner + auth check, v3.3=noauth)",
     AttackType.LDAP_ENUM:      "LDAP Enum (anon bind + base search for users/groups)",
     AttackType.TELNET_BRUTE:   "Telnet Brute (common root/admin/guest credentials)",
+
+    # ---------------- Subdomain ----------------
+    AttackType.SUBDOMAIN_ENUM: "Subdomain Enumeration (crt.sh + DNS brute + WHOIS)",
+
+    # ---------------- Advanced Cookie + JWT ----------------
+    AttackType.COOKIE_JWT: "Advanced Cookie Inspector + JWT Attack Chain (alg:none, RS256→HS256, brute, kid, forge)",
+
+    # ---------------- Source-Code File Intelligence ----------------
+    AttackType.SOURCE_FILE_INTEL: "Source-Code File Intelligence (parse refs → download → smart dir brute)",
 }
 
 
